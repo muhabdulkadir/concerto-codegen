@@ -38,6 +38,10 @@ describe('TypescriptVisitor', function () {
         typescriptVisitor = new TypescriptVisitor();
         mockFileWriter = sinon.createStubInstance(FileWriter);
     });
+    // Leaked Sinon stub doesn't break hr_integration tests
+    afterEach(() => {
+        sandbox.restore();
+    });
 
     describe('visit', () => {
         let param;
@@ -247,10 +251,14 @@ describe('TypescriptVisitor', function () {
             mockClassDeclaration.accept = acceptSpy;
 
             let mockClassDeclaration2 = sinon.createStubInstance(ClassDeclaration);
-            mockClassDeclaration.isEnum.returns(false);
+            mockClassDeclaration2.isEnum.returns(false);
             mockClassDeclaration2.getSuperType.returns('super.Parent');
             mockClassDeclaration2.getProperties.returns([]);
             mockClassDeclaration2.accept = acceptSpy;
+
+            let mockModelManager = sinon.createStubInstance(ModelManager);
+            mockModelManager.isModelManager.returns(true);
+            mockModelManager.getType.returns({ isMapDeclaration: () => false });
 
             let mockModelFile = sinon.createStubInstance(ModelFile);
             mockModelFile.getNamespace.returns('org.acme');
@@ -266,6 +274,9 @@ describe('TypescriptVisitor', function () {
                 'super.Property3',
                 'super.Parent'
             ]);
+            mockModelFile.getModelManager.returns(mockModelManager);
+            mockClassDeclaration.getModelFile.returns(mockModelFile);
+            mockClassDeclaration2.getModelFile.returns(mockModelFile);
             mockModelFile.imports= [];
 
             typescriptVisitor.visitModelFile(mockModelFile, param);
@@ -323,6 +334,7 @@ describe('TypescriptVisitor', function () {
 
             let mockModelManager = sinon.createStubInstance(ModelManager);
             mockModelManager.isModelManager.returns(true);
+            mockModelManager.getType.returns({ isMapDeclaration: () => false });
 
             let mockModelFile = sinon.createStubInstance(ModelFile);
             mockModelFile.isModelFile.returns(true);
@@ -337,6 +349,7 @@ describe('TypescriptVisitor', function () {
                 'org.org2.Import1'
             ]);
             mockModelFile.getModelManager.returns(mockModelManager);
+            mockClassDeclaration.getModelFile.returns(mockModelFile);
             mockModelFile.imports= [];
             typescriptVisitor.visitModelFile(mockModelFile, param);
 
@@ -438,8 +451,14 @@ describe('TypescriptVisitor', function () {
 
             mockClassDeclaration.getDirectSubclasses.returns([]);
 
+            let mockModelManager = sinon.createStubInstance(ModelManager);
+            mockModelManager.isModelManager.returns(true);
+            mockModelManager.getType.returns({ isMapDeclaration: () => false });
+
             let mockModelFile = sinon.createStubInstance(ModelFile);
             mockModelFile.getNamespace.returns('org.test.collection');
+            mockModelFile.getModelManager.returns(mockModelManager);
+            mockClassDeclaration.getModelFile.returns(mockModelFile);
             mockModelFile.imports = [
                 {
                     '$class': 'concerto.metamodel@1.0.0.ImportTypes',
@@ -531,7 +550,7 @@ describe('TypescriptVisitor', function () {
             typescriptVisitor.visitScalarDeclaration(mockScalarDeclaration, param);
 
             param.fileWriter.writeLine.calledOnce.should.be.ok;
-            param.fileWriter.writeLine.withArgs(0, 'export type RegistrationDate = Date;\n').calledOnce.should.be.ok;
+            param.fileWriter.writeLine.withArgs(0, 'export type RegistrationDate = string;\n').calledOnce.should.be.ok;
         });
     });
 
@@ -925,7 +944,7 @@ describe('TypescriptVisitor', function () {
 
             typescriptVisitor.visitMapDeclaration(mockMapDeclaration, param);
 
-            param.fileWriter.writeLine.withArgs(0, 'export type Map1 = Map<string, Date>;\n').calledOnce.should.be.ok;
+            param.fileWriter.writeLine.withArgs(0, 'export type Map1 = Map<string, string>;\n').calledOnce.should.be.ok;
         });
 
         it('should write a line with the name, key and value of the map <String, Address>', () => {
@@ -991,7 +1010,7 @@ describe('TypescriptVisitor', function () {
 
             typescriptVisitor.visitMapDeclaration(mockMapDeclaration, param);
 
-            param.fileWriter.writeLine.withArgs(0, 'export type Map1 = Map<Date, IAddress>;\n').calledOnce.should.be.ok;
+            param.fileWriter.writeLine.withArgs(0, 'export type Map1 = Map<string, IAddress>;\n').calledOnce.should.be.ok;
         });
 
         it('should write a line with the name, key and value of the map <String, Concept>', () => {
@@ -1153,8 +1172,8 @@ describe('TypescriptVisitor', function () {
     });
 
     describe('toTsType', () => {
-        it('should return Date for DateTime', () => {
-            typescriptVisitor.toTsType('DateTime').should.deep.equal('Date');
+        it('should return string for DateTime', () => {
+            typescriptVisitor.toTsType('DateTime').should.deep.equal('string');
         });
         it('should return boolean for Boolean', () => {
             typescriptVisitor.toTsType('Boolean').should.deep.equal('boolean');
